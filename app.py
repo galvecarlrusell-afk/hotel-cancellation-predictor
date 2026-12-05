@@ -9,30 +9,117 @@ from utils import (MONTHS, explain_booking, invalid_rows, predicted_label,
                    revenue_at_risk, risk_level, validate_booking)
 
 HERE = Path(__file__).parent
-ACCENT, ACCENT_2 = "#4F46E5", "#7C3AED"          # indigo, violet
-RISK_COLORS = {"HIGH": "#E11D48", "MEDIUM": "#F59E0B", "LOW": "#10B981"}   # rose, amber, emerald
-ROW_COLORS = {"HIGH": "background-color: #FFE4E6; color: #9F1239",
-              "MEDIUM": "background-color: #FEF3C7; color: #92400E",
-              "LOW": "background-color: #D1FAE5; color: #065F46"}
+
+# Modern Slate & Ocean palette
+PRIMARY = "#2563EB"       # Royal Blue
+SECONDARY = "#0EA5E9"     # Sky Blue
+RISK_STYLES = {
+    "HIGH":   {"fg": "#BE123C", "bg": "#FFF1F2", "border": "#F43F5E", "bar": "#E11D48", "icon": "🔴"},
+    "MEDIUM": {"fg": "#B45309", "bg": "#FFFBEB", "border": "#F59E0B", "bar": "#F59E0B", "icon": "🟠"},
+    "LOW":    {"fg": "#047857", "bg": "#ECFDF5", "border": "#10B981", "bar": "#10B981", "icon": "🟢"},
+}
+ROW_COLORS = {
+    "HIGH":   "background-color: #FFF1F2; color: #9F1239; font-weight: 600",
+    "MEDIUM": "background-color: #FFFBEB; color: #92400E; font-weight: 600",
+    "LOW":    "background-color: #ECFDF5; color: #065F46; font-weight: 600",
+}
+
+# Human-readable labels for charts
+FEATURE_LABELS = {
+    "no_of_adults": "Adults",
+    "no_of_children": "Children",
+    "no_of_weekend_nights": "Weekend Nights",
+    "no_of_week_nights": "Week Nights",
+    "type_of_meal_plan": "Meal Plan",
+    "required_car_parking_space": "Parking Requested",
+    "room_type_reserved": "Room Type",
+    "lead_time": "Lead Time (Days)",
+    "arrival_month": "Arrival Month",
+    "market_segment_type": "Booking Channel",
+    "repeated_guest": "Repeat Guest",
+    "no_of_previous_cancellations": "Past Cancellations",
+    "no_of_previous_bookings_not_canceled": "Past Kept Bookings",
+    "avg_price_per_room": "Price per Night",
+    "no_of_special_requests": "Special Requests",
+}
 
 st.set_page_config(page_title="Hotel Cancellation Predictor", page_icon="🏨", layout="wide")
+
 st.markdown("""
 <style>
-.block-container {padding-top: 2rem; max-width: 1200px;}
-.hero {background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #06B6D4 100%);
-       padding: 1.5rem 2rem; border-radius: 18px; margin-bottom: 1.2rem;
-       box-shadow: 0 10px 30px rgba(79, 70, 229, 0.25);}
-.hero h1 {color: #FFFFFF; margin: 0; padding: 0; font-size: 2rem;}
-.hero p {color: rgba(255, 255, 255, 0.9); margin: 0.35rem 0 0 0;}
-[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;
-       padding: 14px 18px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);}
-button[data-baseweb="tab"] {font-weight: 600;}
-div.stButton > button, div[data-testid="stFormSubmitButton"] > button {border-radius: 10px; font-weight: 600;}
-[data-testid="stSidebar"] {border-right: 1px solid #E2E8F0;}
+.block-container { padding-top: 1.75rem; padding-bottom: 2.5rem; max-width: 1180px; }
+
+/* Clean modern header */
+.hero {
+    background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 65%, #2563EB 100%);
+    padding: 1.6rem 2rem;
+    border-radius: 16px;
+    margin-bottom: 1.4rem;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+}
+.hero h1 { color: #FFFFFF; margin: 0; font-size: 1.85rem; font-weight: 700; letter-spacing: -0.02em; }
+.hero p  { color: #CBD5E1; margin: 0.35rem 0 0 0; font-size: 0.98rem; }
+
+/* Metric cards */
+[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 16px 20px;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+[data-testid="stMetricLabel"] { color: #64748B; font-weight: 600; font-size: 0.85rem; }
+[data-testid="stMetricValue"] { color: #0F172A; font-weight: 700; }
+
+/* Form section headers */
+.section-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #475569;
+    border-bottom: 2px solid #E2E8F0;
+    padding-bottom: 6px;
+    margin-bottom: 12px;
+}
+
+/* Unified risk result banner */
+.risk-banner {
+    border-radius: 14px;
+    padding: 1.25rem 1.5rem;
+    border-left: 6px solid;
+    margin: 1rem 0 1.25rem 0;
+}
+.risk-banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.risk-title { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.risk-pill {
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: #FFFFFF;
+}
+.risk-action { margin: 0.5rem 0 0 0; font-size: 0.98rem; }
+
+/* Tabs & buttons */
+button[data-baseweb="tab"] { font-weight: 600; font-size: 0.95rem; }
+div.stButton > button, div[data-testid="stFormSubmitButton"] > button {
+    border-radius: 10px;
+    font-weight: 600;
+}
+[data-testid="stSidebar"] { border-right: 1px solid #E2E8F0; }
 </style>
+
 <div class="hero">
-  <h1>🏨 Hotel Booking Cancellation Predictor</h1>
-  <p>Estimate how likely a reservation is to be cancelled, so staff can act early.</p>
+  <h1>🏨 Hotel Cancellation Predictor</h1>
+  <p>Spot high-risk reservations early, estimate revenue at risk, and decide when to follow up.</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -58,18 +145,37 @@ info, models = load_everything()
 names = list(models)
 
 # ---------- sidebar ----------
-choice = st.sidebar.selectbox("Model", names, index=names.index(info["best_model"]))
-model = models[choice]
-st.sidebar.caption(f"Best model in cross-validation: {info['best_model']}")
-currency = st.sidebar.selectbox("Currency symbol", ["€", "₱", "$", ""], index=0,
-                                help="Only changes how money is displayed. The dataset does not "
-                                     "state its currency.")
-st.sidebar.markdown("**Risk levels**")
-medium_cut = st.sidebar.slider("MEDIUM risk from", 0.05, 0.85, 0.35, 0.05, format="%.2f")
-high_cut = st.sidebar.slider("HIGH risk from", float(medium_cut) + 0.05, 0.95,
-                             min(max(0.60, float(medium_cut) + 0.05), 0.95), 0.05, format="%.2f")
-st.sidebar.write("Enter a booking, click Predict, and read the cancellation probability. "
-                 "Results are automated estimates, not guarantees.")
+with st.sidebar:
+    st.markdown("### ⚙️ Settings")
+    currency = st.selectbox(
+        "Currency symbol",
+        ["€", "₱", "$", ""],
+        index=0,
+        help="Changes display only; the dataset does not specify a currency.",
+    )
+    choice = st.selectbox("Prediction model", names, index=names.index(info["best_model"]))
+    model = models[choice]
+    st.caption(f"Recommended model: **{info['best_model']}**")
+
+    st.divider()
+    st.markdown("### 🎯 Risk Thresholds")
+    medium_cut = st.slider("Medium risk starts at", 0.05, 0.85, 0.35, 0.05, format="%.2f")
+    high_cut = st.slider(
+        "High risk starts at",
+        float(medium_cut) + 0.05,
+        0.95,
+        min(max(0.60, float(medium_cut) + 0.05), 0.95),
+        0.05,
+        format="%.2f",
+    )
+    st.caption(
+        f"🟢 **Low:** < {medium_cut:.0%}  \n"
+        f"🟠 **Medium:** {medium_cut:.0%} – {high_cut:.0%}  \n"
+        f"🔴 **High:** ≥ {high_cut:.0%}"
+    )
+
+    st.divider()
+    st.caption("Predictions are automated estimates based on historical hotel data, not guarantees.")
 
 
 def money(x):
@@ -85,23 +191,38 @@ def level_of(p):
     return risk_level(p, medium_cut, high_cut)
 
 
-def badge(level):
-    return (f"<span style='background:{RISK_COLORS[level]};color:white;padding:8px 22px;"
-            f"border-radius:999px;font-weight:700;font-size:1.05rem;letter-spacing:0.04em;"
-            f"box-shadow:0 4px 12px {RISK_COLORS[level]}55'>{level} RISK</span>")
+def render_risk_banner(p, level, action):
+    s = RISK_STYLES[level]
+    verdict = predicted_label(p)
+    st.markdown(f"""
+    <div class="risk-banner" style="background:{s['bg']}; border-color:{s['border']}; color:{s['fg']};">
+        <div class="risk-banner-top">
+            <div class="risk-title">{s['icon']} {verdict} ({p:.1%} chance of cancellation)</div>
+            <span class="risk-pill" style="background:{s['bar']};">{level} RISK</span>
+        </div>
+        <p class="risk-action"><strong>Suggested next step:</strong> {action}</p>
+    </div>
+    """, unsafe_allow_html=True)
 
 
-tab1, tab2, tab3, tab4 = st.tabs(["Single booking", "Batch (CSV)", "Data insights", "Model results"])
+tab1, tab2, tab3, tab4 = st.tabs([
+    "🔍 Single Booking",
+    "📂 Batch Upload (CSV)",
+    "📊 Data Insights",
+    "🧪 Model Performance",
+])
 
 # ---------- single booking ----------
-DEFAULTS = {"adults": 2, "children": 0, "weekend": 1, "week": 2, "lead": 60, "month": "June",
-            "price": 100.0, "requests": 0, "prev_c": 0, "prev_nc": 0,
-            "meal": info["categories"]["type_of_meal_plan"][0],
-            "room": info["categories"]["room_type_reserved"][0],
-            "segment": "Offline" if "Offline" in info["categories"]["market_segment_type"]
-                       else info["categories"]["market_segment_type"][0],
-            "parking": False, "repeated": False}
-PRESETS = {   # checked against the trained models: "low" is about 0-6% risk, "high" about 80-95%
+DEFAULTS = {
+    "adults": 2, "children": 0, "weekend": 1, "week": 2, "lead": 60, "month": "June",
+    "price": 100.0, "requests": 0, "prev_c": 0, "prev_nc": 0,
+    "meal": info["categories"]["type_of_meal_plan"][0],
+    "room": info["categories"]["room_type_reserved"][0],
+    "segment": "Offline" if "Offline" in info["categories"]["market_segment_type"]
+               else info["categories"]["market_segment_type"][0],
+    "parking": False, "repeated": False,
+}
+PRESETS = {
     "low": {**DEFAULTS, "lead": 30, "requests": 2, "segment": "Corporate", "price": 80.0,
             "repeated": True, "prev_nc": 2, "parking": True},
     "high": {**DEFAULTS, "lead": 130, "requests": 0, "price": 115.0, "month": "September",
@@ -117,31 +238,42 @@ def load_preset(name):
 
 
 with tab1:
-    b1, b2, b3, _ = st.columns([1, 1, 1, 3])
-    b1.button("Load low-risk example", on_click=load_preset, args=("low",))
-    b2.button("Load high-risk example", on_click=load_preset, args=("high",))
-    b3.button("Reset form", on_click=load_preset, args=("reset",))
+    st.caption("Quickly test the predictor with a sample booking or enter your own details below.")
+    b1, b2, b3, _ = st.columns([1.2, 1.2, 0.9, 2.7])
+    b1.button("🟢 Low-risk example", on_click=load_preset, args=("low",), use_container_width=True)
+    b2.button("🔴 High-risk example", on_click=load_preset, args=("high",), use_container_width=True)
+    b3.button("↺ Reset", on_click=load_preset, args=("reset",), use_container_width=True)
 
-    with st.form("booking_form"):          # the page only reruns when Predict is clicked
-        c1, c2, c3 = st.columns(3)
-        adults = c1.number_input("Adults", 0, 10, key="adults", help="At least 1 adult is required.")
-        children = c1.number_input("Children", 0, 10, key="children")
-        weekend = c1.number_input("Weekend nights", 0, 20, key="weekend", help="Friday and Saturday nights.")
-        week = c1.number_input("Week nights", 0, 40, key="week", help="Sunday to Thursday nights.")
-        lead = c1.number_input("Lead time (days)", 0, 800, key="lead",
-                               help="Days between booking and arrival. Longer lead time usually means higher risk.")
-        month_name = c2.selectbox("Arrival month", MONTHS, key="month")
-        price = c2.number_input("Average price per room (per night)", 0.0, 1000.0, key="price")
-        requests = c2.number_input("Special requests", 0, 10, key="requests",
-                                   help="Guests who make special requests are usually more committed.")
-        prev_c = c2.number_input("Previous cancellations", 0, 50, key="prev_c")
-        prev_nc = c2.number_input("Previous bookings not cancelled", 0, 100, key="prev_nc")
-        meal = c3.selectbox("Meal plan", info["categories"]["type_of_meal_plan"], key="meal")
-        room = c3.selectbox("Room type", info["categories"]["room_type_reserved"], key="room")
-        segment = c3.selectbox("Market segment", info["categories"]["market_segment_type"], key="segment")
-        parking = int(c3.checkbox("Requires parking", key="parking"))
-        repeated = int(c3.checkbox("Repeated guest", key="repeated"))
-        submitted = st.form_submit_button("Predict", type="primary")
+    with st.form("booking_form"):
+        c1, c2, c3 = st.columns(3, gap="large")
+
+        with c1:
+            st.markdown('<div class="section-label">1. Stay Details</div>', unsafe_allow_html=True)
+            month_name = st.selectbox("Arrival month", MONTHS, key="month")
+            lead = st.number_input("Days booked in advance (lead time)", 0, 800, key="lead",
+                                   help="Longer lead times generally carry higher cancellation risk.")
+            weekend = st.number_input("Weekend nights (Fri–Sat)", 0, 20, key="weekend")
+            week = st.number_input("Week nights (Sun–Thu)", 0, 40, key="week")
+            adults = st.number_input("Adults", 0, 10, key="adults", help="At least 1 adult is required.")
+            children = st.number_input("Children", 0, 10, key="children")
+
+        with c2:
+            st.markdown('<div class="section-label">2. Room & Pricing</div>', unsafe_allow_html=True)
+            price = st.number_input("Price per night", 0.0, 1000.0, key="price")
+            room = st.selectbox("Room type", info["categories"]["room_type_reserved"], key="room")
+            meal = st.selectbox("Meal plan", info["categories"]["type_of_meal_plan"], key="meal")
+            segment = st.selectbox("Booking channel", info["categories"]["market_segment_type"], key="segment")
+            requests = st.number_input("Special requests", 0, 10, key="requests",
+                                       help="Guests with special requests are usually more committed.")
+            parking = int(st.checkbox("Requires car parking", key="parking"))
+
+        with c3:
+            st.markdown('<div class="section-label">3. Guest History</div>', unsafe_allow_html=True)
+            repeated = int(st.checkbox("Repeat guest", key="repeated"))
+            prev_c = st.number_input("Past cancellations", 0, 50, key="prev_c")
+            prev_nc = st.number_input("Past kept bookings", 0, 100, key="prev_nc")
+
+        submitted = st.form_submit_button("Predict Cancellation Risk", type="primary", use_container_width=True)
 
     if submitted:
         problems = validate_booking(adults, weekend, week, price)
@@ -158,63 +290,72 @@ with tab1:
                 "market_segment_type": segment, "repeated_guest": repeated,
                 "no_of_previous_cancellations": prev_c,
                 "no_of_previous_bookings_not_canceled": prev_nc,
-                "avg_price_per_room": price, "no_of_special_requests": requests}])
+                "avg_price_per_room": price, "no_of_special_requests": requests,
+            }])
             p = float(predict_p(row)[0])
             level, action = level_of(p)
-
-            # revenue at risk = booking value x probability of cancellation
             nights = weekend + week
             value = price * nights
+
+            render_risk_banner(p, level, action)
+            st.progress(p)
+
             m1, m2, m3 = st.columns(3)
             m1.metric("Cancellation probability", f"{p:.1%}")
-            m2.metric("Booking value", money(value))
-            m3.metric("Revenue at risk", money(revenue_at_risk(price, nights, p)))
-            st.subheader(f"Prediction: {predicted_label(p)}")
-            st.markdown(badge(level), unsafe_allow_html=True)
-            st.progress(p)
-            st.write(f"**{action}**")
+            m2.metric("Total booking value", money(value))
+            m3.metric("Estimated revenue at risk", money(revenue_at_risk(price, nights, p)))
 
-            # why: which inputs push this booking above/below a typical one
-            left, right = st.columns(2)
+            st.divider()
+            left, right = st.columns(2, gap="large")
             with left:
-                st.write("**Why this estimate?**")
+                st.markdown("#### What is driving this score?")
                 why = explain_booking(predict_p, row[info["columns"]], info["reference"])
                 if why.empty:
-                    st.caption("This booking looks like a typical one.")
+                    st.info("This booking closely matches a typical reservation.")
                 else:
-                    why["effect (points)"] = (why["effect"] * 100).round(1)
-                    st.bar_chart(why.set_index("feature")["effect (points)"], horizontal=True, color=ACCENT)
-                    st.caption("Positive = this input raises the risk compared with a typical booking "
-                               "(median / most common value). Negative = lowers it.")
-            with right:
-                st.write("**All models for this booking**")
-                st.table(pd.DataFrame([{"Model": n, "Probability": f"{float(predict_p(row, m)[0]):.1%}",
-                                        "Risk": level_of(float(predict_p(row, m)[0]))[0]}
-                                       for n, m in models.items()]))
+                    why["Factor"] = why["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
+                    why["Impact (pts)"] = (why["effect"] * 100).round(1)
+                    st.bar_chart(why.set_index("Factor")["Impact (pts)"], horizontal=True, color=PRIMARY)
+                    st.caption("Positive values push cancellation risk **up** compared to an average booking; "
+                               "negative values pull it **down**.")
 
-            # what-if: change one thing and see how the estimate moves
-            scenarios = {"Add 1 special request": {"no_of_special_requests": min(requests + 1, 10)},
-                         "Room price 10% lower": {"avg_price_per_room": round(price * 0.9, 2)}}
-            if lead > 0:
-                scenarios["Arrival 30 days sooner (lead time -30)"] = {"lead_time": max(lead - 30, 0)}
-            rows = []
-            for label, change in scenarios.items():
-                alt = row.copy()
-                for col, val in change.items():
-                    alt[col] = val
-                p2 = float(predict_p(alt)[0])
-                rows.append({"What if...": label, "New probability": f"{p2:.1%}",
-                             "Change": f"{(p2 - p) * 100:+.1f} points"})
-            st.write("**What-if analysis**")
-            st.table(pd.DataFrame(rows))
-            st.caption(f"Predicted by {choice}. The explanation and what-if tables show how the model's "
-                       "estimate changes. They are not proof that a change would prevent a cancellation.")
+            with right:
+                st.markdown("#### What-if scenarios")
+                scenarios = {
+                    "Add 1 special request": {"no_of_special_requests": min(requests + 1, 10)},
+                    "Lower room price by 10%": {"avg_price_per_room": round(price * 0.9, 2)},
+                }
+                if lead > 0:
+                    scenarios["Book 30 days closer to arrival"] = {"lead_time": max(lead - 30, 0)}
+                rows = []
+                for label, change in scenarios.items():
+                    alt = row.copy()
+                    for col, val in change.items():
+                        alt[col] = val
+                    p2 = float(predict_p(alt)[0])
+                    rows.append({
+                        "Scenario": label,
+                        "New Risk": f"{p2:.1%}",
+                        "Change": f"{(p2 - p) * 100:+.1f} pts",
+                    })
+                st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+                st.caption("Shows how the model's estimate responds to single-factor changes.")
+
+            with st.expander("Compare predictions across all 4 models"):
+                comp_rows = [
+                    {
+                        "Model": n,
+                        "Probability": f"{float(predict_p(row, m)[0]):.1%}",
+                        "Risk Level": level_of(float(predict_p(row, m)[0]))[0],
+                    }
+                    for n, m in models.items()
+                ]
+                st.dataframe(pd.DataFrame(comp_rows), hide_index=True, use_container_width=True)
 
 
 # ---------- batch CSV ----------
 def run_batch(upload):
-    """Validate an uploaded CSV and show predictions. Returns early on errors
-    (st.stop() would also hide the other tabs)."""
+    """Validate an uploaded CSV and show predictions."""
     try:
         df = pd.read_csv(upload)
     except Exception:
@@ -222,18 +363,19 @@ def run_batch(upload):
         return
     missing = [c for c in info["columns"] if c not in df.columns]
     if missing:
-        st.error(f"Missing columns: {missing}")
+        st.error(f"Missing required columns: {', '.join(missing)}")
         return
     df = df[info["columns"]].copy()
     for c in info["numeric"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
     bad = invalid_rows(df)
     if bad.any():
-        st.warning(f"{int(bad.sum())} invalid row(s) skipped.")
+        st.warning(f"Skipped {int(bad.sum())} invalid row(s) with missing or out-of-range values.")
     ok = df[~bad].copy()
     if ok.empty:
-        st.error("No valid rows to predict.")
+        st.error("No valid rows found to predict.")
         return
+
     ok["cancel_probability"] = predict_p(ok).round(3)
     ok["prediction"] = ok["cancel_probability"].apply(predicted_label)
     ok["risk"] = ok["cancel_probability"].apply(lambda p: level_of(p)[0])
@@ -243,94 +385,133 @@ def run_batch(upload):
     ok = ok.sort_values("cancel_probability", ascending=False)
 
     s1, s2, s3 = st.columns(3)
-    s1.metric("Bookings checked", len(ok))
-    s2.metric("High-risk bookings", int((ok["risk"] == "HIGH").sum()))
+    s1.metric("Bookings analyzed", f"{len(ok):,}")
+    s2.metric("High-risk bookings", f"{int((ok['risk'] == 'HIGH').sum()):,}")
     s3.metric("Total revenue at risk", money(ok["revenue_at_risk"].sum()))
 
     counts = ok["risk"].value_counts().reindex(["HIGH", "MEDIUM", "LOW"]).fillna(0).astype(int)
-    st.write("**Risk distribution**")
-    st.bar_chart(counts.to_frame().T, color=[RISK_COLORS["HIGH"], RISK_COLORS["MEDIUM"], RISK_COLORS["LOW"]])
-    show = st.multiselect("Show risk levels", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM", "LOW"])
+    st.markdown("#### Risk breakdown")
+    st.bar_chart(
+        counts.to_frame().T,
+        color=[RISK_STYLES["HIGH"]["bar"], RISK_STYLES["MEDIUM"]["bar"], RISK_STYLES["LOW"]["bar"]],
+    )
+
+    show = st.multiselect("Filter by risk level", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM", "LOW"])
     view = ok[ok["risk"].isin(show)]
-    st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]),
-                 width="stretch")
-    st.download_button("Download shown predictions", view.to_csv(index=False),
-                       "predictions.csv", "text/csv")
+    st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]), use_container_width=True)
+    st.download_button(
+        "⬇️ Download filtered predictions (CSV)",
+        view.to_csv(index=False),
+        "predictions.csv",
+        "text/csv",
+        type="primary",
+    )
 
 
 with tab2:
-    st.write("Upload a CSV with these columns:")
-    st.code(", ".join(info["columns"]))
+    st.markdown("Upload a CSV file of upcoming bookings to score them all at once.")
     template = pd.DataFrame([{c: (info["categories"][c][0] if c in info["categories"] else 1)
                               for c in info["columns"]}])
-    st.download_button("Download CSV template", template.to_csv(index=False),
-                       "booking_template.csv", "text/csv")
+    col_dl, col_info = st.columns([1.2, 2.8])
+    col_dl.download_button(
+        "⬇️ Download CSV template",
+        template.to_csv(index=False),
+        "booking_template.csv",
+        "text/csv",
+        use_container_width=True,
+    )
+    with col_info.expander("View required column names"):
+        st.code(", ".join(info["columns"]))
+
     up = st.file_uploader("Upload bookings CSV", type="csv")
     if up is not None:
         run_batch(up)
 
+
 # ---------- data insights ----------
 with tab3:
-    st.write("Cancellation rate in the training data, by group. Bars show the share of bookings "
-             "that were cancelled; the overall rate is "
-             f"{info['canceled_share']:.1%}.")
-    ins = {"Lead time": "insights_lead_time.csv", "Market segment": "insights_segment.csv",
-           "Special requests": "insights_requests.csv", "Arrival month": "insights_month.csv"}
-    cols = st.columns(2)
+    st.info(
+        f"Historical cancellation rate across the training data is **{info['canceled_share']:.1%}**. "
+        "Charts below show how cancellation rates vary across key booking factors."
+    )
+    ins = {
+        "Lead Time": "insights_lead_time.csv",
+        "Booking Channel": "insights_segment.csv",
+        "Special Requests": "insights_requests.csv",
+        "Arrival Month": "insights_month.csv",
+    }
+    cols = st.columns(2, gap="large")
     for i, (title, file) in enumerate(ins.items()):
         data = read_results(file)
         with cols[i % 2]:
-            st.write(f"**{title}**")
-            st.bar_chart(data.set_index("group")["cancel_rate"], color=ACCENT)
-            st.caption("Bookings per group: " + ", ".join(
+            st.markdown(f"#### {title}")
+            st.bar_chart(data.set_index("group")["cancel_rate"], color=PRIMARY)
+            st.caption("Bookings: " + ", ".join(
                 f"{g} ({n:,})" for g, n in zip(data["group"], data["bookings"])))
-    st.caption("These are patterns in one hotel group's history, not proof of cause and effect.")
+    st.caption("Note: These patterns reflect historical hotel data and do not prove cause and effect.")
+
 
 # ---------- model results ----------
 with tab4:
-    st.write(f"Trained on {info['rows_used']:,} cleaned bookings "
-             f"({info['canceled_share']:.1%} cancelled). Test set = 20% of the data. "
-             "Metrics treat Canceled as the positive class.")
+    st.markdown(
+        f"Models were trained on **{info['rows_used']:,} cleaned bookings** "
+        f"({info['canceled_share']:.1%} cancelled) and evaluated on a 20% holdout test set."
+    )
     comp = read_results("model_comparison.csv")
-    st.write("**Test-set results**")
-    st.dataframe(comp, width="stretch")
-    st.write("**5-fold cross-validation on the training set** (mean +/- standard deviation)")
-    st.dataframe(read_results("cv_results.csv"), width="stretch")
+    mrow = comp[comp["Model"] == choice].iloc[0]
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric(f"{choice} Recall", f"{mrow['Recall']:.0%}")
+    k2.metric("Precision", f"{mrow['Precision']:.0%}")
+    k3.metric("F1 Score", f"{mrow['F1']:.2f}")
+    k4.metric("ROC-AUC", f"{mrow['ROC-AUC']:.2f}")
+
+    with st.expander("What do these metrics mean? (Plain-English guide)"):
+        st.markdown(
+            f"- **Recall ({mrow['Recall']:.0%}):** Out of every 100 bookings that actually cancel, "
+            f"{choice} catches about **{mrow['Recall'] * 100:.0f}**.\n"
+            f"- **Precision ({mrow['Precision']:.0%}):** Out of every 100 bookings flagged as 'will cancel', "
+            f"about **{mrow['Precision'] * 100:.0f}** actually cancel.\n"
+            f"- **F1 ({mrow['F1']:.2f}):** A single score balancing recall and precision.\n"
+            f"- **ROC-AUC ({mrow['ROC-AUC']:.2f}):** How well the model separates cancelled bookings from "
+            "kept ones (0.50 = random guess, 1.00 = perfect)."
+        )
+
+    st.markdown("#### Test-set comparison")
+    st.dataframe(comp, hide_index=True, use_container_width=True)
+
+    with st.expander("5-fold cross-validation results (mean ± std)"):
+        st.dataframe(read_results("cv_results.csv"), hide_index=True, use_container_width=True)
 
     if (HERE / "results" / "time_based_results.csv").exists():
         tb = read_results("time_based_results.csv")
         full = tb[tb["Features"] == "All 15"]
-        st.write("**Time-based test** (train on the earliest 80% of arrivals, test on the latest 20%)")
+        st.markdown("#### Random split vs. time-based test")
         f1 = full.pivot(index="Model", columns="Evaluation", values="F1")
         f1 = f1.drop(index="Baseline (always Not Canceled)", errors="ignore")
-        st.bar_chart(f1, color=[ACCENT, "#06B6D4"])
+        st.bar_chart(f1, color=[PRIMARY, SECONDARY])
         rf = full[full["Model"] == "Random Forest"].set_index("Evaluation")["Recall"]
         if {"Random", "Time-based"} <= set(rf.index):
-            st.caption(f"F1 by evaluation method. A random split mixes old and new bookings; testing on "
-                       f"later bookings is closer to real use and scores lower (Random Forest recall "
-                       f"{rf['Random']:.2f} -> {rf['Time-based']:.2f}). The cancel rate rose from about 15% "
-                       f"in 2017 to about 37% in 2018, so patterns drift over time and models should be retrained.")
-        with st.expander("Full time-based table (also without special requests and parking)"):
-            st.dataframe(tb, width="stretch")
-
-    mrow = comp[comp["Model"] == choice].iloc[0]
-    with st.expander("What do these numbers mean? (plain language)"):
-        st.write(f"- **Recall {mrow['Recall']:.0%}** - of every 100 bookings that really get cancelled, "
-                 f"{choice} catches about {mrow['Recall'] * 100:.0f}.")
-        st.write(f"- **Precision {mrow['Precision']:.0%}** - of every 100 bookings it flags as "
-                 f"'will cancel', about {mrow['Precision'] * 100:.0f} really are cancelled; the rest are false alarms.")
-        st.write(f"- **F1 {mrow['F1']:.2f}** - one score that balances recall and precision.")
-        st.write(f"- **Accuracy {mrow['Accuracy']:.0%}** - share of all bookings classified correctly. "
-                 "On its own it can mislead because most bookings are not cancelled.")
-        st.write(f"- **ROC-AUC {mrow['ROC-AUC']:.2f}** - how well the model ranks cancelled bookings above "
-                 "kept ones (0.5 = guessing, 1.0 = perfect).")
+            st.caption(
+                f"Testing on future bookings is closer to real-world use and scores lower "
+                f"(Random Forest recall {rf['Random']:.2f} → {rf['Time-based']:.2f}), "
+                "highlighting why models should be retrained periodically."
+            )
+        with st.expander("Full time-based evaluation table"):
+            st.dataframe(tb, hide_index=True, use_container_width=True)
 
     slug = next(m["slug"] for m in info["models"] if m["label"] == choice)
-    left, right = st.columns(2)
-    left.image(str(HERE / "results" / f"confusion_{slug}.png"), caption=f"Confusion matrix: {choice}")
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.markdown(f"#### Confusion Matrix ({choice})")
+        st.image(str(HERE / "results" / f"confusion_{slug}.png"), use_container_width=True)
     with right:
-        st.write("Top factors (Random Forest, built-in)")
-        st.bar_chart(read_results("feature_importance.csv").set_index("feature")["importance"], color=ACCENT_2)
-    c1, c2 = st.columns(2)
-    c1.image(str(HERE / "results" / "roc_curves.png"), caption="ROC curves (AUC in legend)")
-    c2.image(str(HERE / "results" / "pr_curves.png"), caption="Precision-recall curves")
+        st.markdown("#### Top Factors (Random Forest)")
+        fi = read_results("feature_importance.csv").copy()
+        fi["Factor"] = fi["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
+        st.bar_chart(fi.set_index("Factor")["importance"], color=PRIMARY)
+
+    with st.expander("ROC & Precision-Recall Curves"):
+        c1, c2 = st.columns(2)
+        c1.image(str(HERE / "results" / "roc_curves.png"), caption="ROC curves", use_container_width=True)
+        c2.image(str(HERE / "results" / "pr_curves.png"), caption="Precision-recall curves", use_container_width=True)

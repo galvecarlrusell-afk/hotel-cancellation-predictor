@@ -146,4 +146,4 @@ the Streamlit app and the tests) and to troubleshoot setup and deployment. We ch
 and dataset, decided to keep the project simple enough to explain (we removed hyperparameter
 tuning, probability calibration, permutation importance and the cost-based threshold tool), ran
 and tested the training and the app, reviewed the files, set up GitHub and deployed the app to
-Streamlit Cloud. 
+Streamlit Cloud. Each of us can explain how every part of the code works.

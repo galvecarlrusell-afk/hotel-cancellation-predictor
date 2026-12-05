@@ -1,0 +1,21 @@
+Evaluation,Features,Model,Accuracy,Precision,Recall,F1,ROC-AUC
+Random,All 15,Baseline (always Not Canceled),0.6715,0.0,0.0,0.0,0.5
+Random,All 15,Logistic Regression,0.7833,0.6409,0.7744,0.7014,0.8667
+Random,All 15,KNN,0.85,0.7977,0.7279,0.7612,0.9132
+Random,All 15,Random Forest,0.8929,0.8297,0.8479,0.8387,0.9526
+Random,All 15,Gradient Boosting,0.8727,0.7832,0.8471,0.8139,0.9465
+Time-based,All 15,Baseline (always Not Canceled),0.6529,0.0,0.0,0.0,0.5
+Time-based,All 15,Logistic Regression,0.8032,0.7218,0.7045,0.7131,0.8729
+Time-based,All 15,KNN,0.7899,0.7722,0.5598,0.649,0.8453
+Time-based,All 15,Random Forest,0.8094,0.8565,0.5418,0.6637,0.8976
+Time-based,All 15,Gradient Boosting,0.8179,0.8357,0.5918,0.6929,0.904
+Random,Without special requests and parking,Baseline (always Not Canceled),0.6715,0.0,0.0,0.0,0.5
+Random,Without special requests and parking,Logistic Regression,0.7256,0.5678,0.6903,0.6231,0.8099
+Random,Without special requests and parking,KNN,0.7972,0.7392,0.5915,0.6571,0.8581
+Random,Without special requests and parking,Random Forest,0.8215,0.7048,0.7858,0.7431,0.9082
+Random,Without special requests and parking,Gradient Boosting,0.7893,0.643,0.8065,0.7155,0.8927
+Time-based,Without special requests and parking,Baseline (always Not Canceled),0.6529,0.0,0.0,0.0,0.5
+Time-based,Without special requests and parking,Logistic Regression,0.7707,0.6731,0.6601,0.6665,0.8283
+Time-based,Without special requests and parking,KNN,0.7643,0.727,0.5142,0.6023,0.7986
+Time-based,Without special requests and parking,Random Forest,0.7711,0.7351,0.5326,0.6177,0.8381
+Time-based,Without special requests and parking,Gradient Boosting,0.7924,0.7477,0.6066,0.6698,0.8486

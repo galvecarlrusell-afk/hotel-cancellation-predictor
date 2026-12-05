@@ -98,13 +98,14 @@ DEFAULTS = {"adults": 2, "children": 0, "weekend": 1, "week": 2, "lead": 60, "mo
             "price": 100.0, "requests": 0, "prev_c": 0, "prev_nc": 0,
             "meal": info["categories"]["type_of_meal_plan"][0],
             "room": info["categories"]["room_type_reserved"][0],
-            "segment": info["categories"]["market_segment_type"][-1],
+            "segment": "Offline" if "Offline" in info["categories"]["market_segment_type"]
+                       else info["categories"]["market_segment_type"][0],
             "parking": False, "repeated": False}
-PRESETS = {   # checked against the trained models: "low" is about 0-2% risk, "high" about 70-85%
+PRESETS = {   # checked against the trained models: "low" is about 0-6% risk, "high" about 80-95%
     "low": {**DEFAULTS, "lead": 30, "requests": 2, "segment": "Corporate", "price": 80.0,
             "repeated": True, "prev_nc": 2, "parking": True},
     "high": {**DEFAULTS, "lead": 130, "requests": 0, "price": 115.0, "month": "September",
-             "week": 3, "weekend": 1},
+             "week": 3, "weekend": 1, "segment": "Online"},
 }
 for k, v in DEFAULTS.items():
     st.session_state.setdefault(k, v)
@@ -252,7 +253,7 @@ def run_batch(upload):
     show = st.multiselect("Show risk levels", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM", "LOW"])
     view = ok[ok["risk"].isin(show)]
     st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]),
-                 use_container_width=True)
+                 width="stretch")
     st.download_button("Download shown predictions", view.to_csv(index=False),
                        "predictions.csv", "text/csv")
 
@@ -292,9 +293,25 @@ with tab4:
              "Metrics treat Canceled as the positive class.")
     comp = read_results("model_comparison.csv")
     st.write("**Test-set results**")
-    st.dataframe(comp, use_container_width=True)
+    st.dataframe(comp, width="stretch")
     st.write("**5-fold cross-validation on the training set** (mean +/- standard deviation)")
-    st.dataframe(read_results("cv_results.csv"), use_container_width=True)
+    st.dataframe(read_results("cv_results.csv"), width="stretch")
+
+    if (HERE / "results" / "time_based_results.csv").exists():
+        tb = read_results("time_based_results.csv")
+        full = tb[tb["Features"] == "All 15"]
+        st.write("**Time-based test** (train on the earliest 80% of arrivals, test on the latest 20%)")
+        f1 = full.pivot(index="Model", columns="Evaluation", values="F1")
+        f1 = f1.drop(index="Baseline (always Not Canceled)", errors="ignore")
+        st.bar_chart(f1, color=[ACCENT, "#06B6D4"])
+        rf = full[full["Model"] == "Random Forest"].set_index("Evaluation")["Recall"]
+        if {"Random", "Time-based"} <= set(rf.index):
+            st.caption(f"F1 by evaluation method. A random split mixes old and new bookings; testing on "
+                       f"later bookings is closer to real use and scores lower (Random Forest recall "
+                       f"{rf['Random']:.2f} -> {rf['Time-based']:.2f}). The cancel rate rose from about 15% "
+                       f"in 2017 to about 37% in 2018, so patterns drift over time and models should be retrained.")
+        with st.expander("Full time-based table (also without special requests and parking)"):
+            st.dataframe(tb, width="stretch")
 
     mrow = comp[comp["Model"] == choice].iloc[0]
     with st.expander("What do these numbers mean? (plain language)"):

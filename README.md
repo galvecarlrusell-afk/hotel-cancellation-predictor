@@ -12,6 +12,8 @@ Hotels lose revenue when guests cancel late, because rooms go unsold and staff p
 bookings that never happen. This system estimates how likely a booking is to be cancelled so
 staff can act early (reminders, deposits, overbooking plans).
 Intended users: hotel managers, front-desk staff, booking coordinators.
+The system is trained on one hotel group's reservations (Kaggle, 2017-2018), so it is a prototype
+for that data and not a general predictor for every hotel.
 
 ## Dataset
 - **Name:** Hotel Reservations Dataset (Kaggle), by Kaggle user ahsan81
@@ -69,12 +71,26 @@ predicts a cancellation already gets about 67% accuracy but catches no cancellat
 **Feature importance.** The Random Forest's built-in importance is shown in the app. The
 Data insights tab shows the cancel rate by lead time, market segment, special requests and month.
 
+## Time-based evaluation and feature availability
+A random split mixes old and new bookings and can overstate performance, so `time_eval.py` also
+trains on the earliest 80% of arrivals (Jul 2017 onward) and tests on the latest 20%. Results are
+lower: Random Forest recall drops from 0.85 to 0.54 and F1 from 0.84 to 0.66. Part of the reason
+is drift, because the cancel rate rose from about 15% in 2017 to about 37% in 2018. Gradient
+Boosting (F1 0.69) and Logistic Regression (recall 0.70) held up better, so a real hotel should
+retrain regularly. The table is in `results/time_based_results.csv` and in the app's Model results tab.
+
+Special requests and parking can change after a guest books, so we also tested without them
+(Random Forest F1 0.84 -> 0.74 on the random split). We assume a prediction is requested for an
+existing reservation, using the information currently on file. These numbers differ slightly from
+the main table because 37 bookings with impossible arrival dates (29 Feb 2018) are skipped there.
+
 ## Setup
 ```bash
 python -m venv venv
 venv\Scripts\activate            # Mac/Linux: source venv/bin/activate
 python -m pip install -r requirements.txt
 python train.py                  # cross-validates, trains and saves models/ and results/
+python time_eval.py              # time-based test and feature-availability check
 python -m streamlit run app.py   # opens the app at http://localhost:8501
 python -m pytest                 # runs the tests
 ```
@@ -90,7 +106,7 @@ re-run `train.py` after changing versions).
 2. **Batch (CSV):** download the template, fill in bookings, upload, filter by risk level, and
    download the predictions. Rows are colour-coded by risk.
 3. **Data insights:** cancellation rate by lead time, market segment, special requests and month.
-4. **Model results:** test and cross-validation tables, a plain-language explanation of each
+4. **Model results:** test, cross-validation and time-based tables, a plain-language explanation of each
    metric, confusion matrix, feature importance, and ROC / precision-recall curves.
 5. **Sidebar:** switch models, choose the currency symbol, and adjust the MEDIUM and HIGH cut-offs.
 
@@ -101,6 +117,7 @@ other tabs.
 ## Files
 - `train.py` - cleans the data, cross-validates, trains and saves the models and results
 - `app.py` - Streamlit interface that loads the saved models
+- `time_eval.py` - time-based evaluation and the test without special requests and parking
 - `utils.py` - risk levels, validation and explanation helpers (no Streamlit, so they can be tested)
 - `explore.py` - quick look at the raw data (missing values, duplicates, cancel rate)
 - `tests/test_logic.py` - tests for the helpers, the saved models and the saved result files
@@ -126,5 +143,7 @@ other tabs.
 ## AI tools used
 We used Claude (Anthropic) to help draft and improve the code (data cleaning, model training,
 the Streamlit app and the tests) and to troubleshoot setup and deployment. We chose the project
-and dataset, ran and tested the training and the app, reviewed the files, set up GitHub and deployed the app to
-Streamlit Cloud.
+and dataset, decided to keep the project simple enough to explain (we removed hyperparameter
+tuning, probability calibration, permutation importance and the cost-based threshold tool), ran
+and tested the training and the app, reviewed the files, set up GitHub and deployed the app to
+Streamlit Cloud. Each of us can explain how every part of the code works.

@@ -1,4 +1,3 @@
-"""Pure helper functions (no Streamlit) so they can be unit-tested."""
 import numpy as np
 import pandas as pd
 

@@ -1,8 +1,3 @@
-"""Train, compare and save the hotel cancellation models.
-
-Run:  python train.py
-Needs data/hotel_reservations.csv (see README).
-"""
 import json
 import time
 import warnings

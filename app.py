@@ -9,12 +9,32 @@ from utils import (MONTHS, explain_booking, invalid_rows, predicted_label,
                    revenue_at_risk, risk_level, validate_booking)
 
 HERE = Path(__file__).parent
-RISK_COLORS = {"HIGH": "#c62828", "MEDIUM": "#ef6c00", "LOW": "#2e7d32"}
-ROW_COLORS = {"HIGH": "background-color: #f8d7da", "MEDIUM": "background-color: #fff3cd",
-              "LOW": "background-color: #d4edda"}
+ACCENT, ACCENT_2 = "#4F46E5", "#7C3AED"          # indigo, violet
+RISK_COLORS = {"HIGH": "#E11D48", "MEDIUM": "#F59E0B", "LOW": "#10B981"}   # rose, amber, emerald
+ROW_COLORS = {"HIGH": "background-color: #FFE4E6; color: #9F1239",
+              "MEDIUM": "background-color: #FEF3C7; color: #92400E",
+              "LOW": "background-color: #D1FAE5; color: #065F46"}
 
 st.set_page_config(page_title="Hotel Cancellation Predictor", page_icon="🏨", layout="wide")
-st.title("🏨 Hotel Booking Cancellation Predictor")
+st.markdown("""
+<style>
+.block-container {padding-top: 2rem; max-width: 1200px;}
+.hero {background: linear-gradient(135deg, #4F46E5 0%, #7C3AED 55%, #06B6D4 100%);
+       padding: 1.5rem 2rem; border-radius: 18px; margin-bottom: 1.2rem;
+       box-shadow: 0 10px 30px rgba(79, 70, 229, 0.25);}
+.hero h1 {color: #FFFFFF; margin: 0; padding: 0; font-size: 2rem;}
+.hero p {color: rgba(255, 255, 255, 0.9); margin: 0.35rem 0 0 0;}
+[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;
+       padding: 14px 18px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);}
+button[data-baseweb="tab"] {font-weight: 600;}
+div.stButton > button, div[data-testid="stFormSubmitButton"] > button {border-radius: 10px; font-weight: 600;}
+[data-testid="stSidebar"] {border-right: 1px solid #E2E8F0;}
+</style>
+<div class="hero">
+  <h1>🏨 Hotel Booking Cancellation Predictor</h1>
+  <p>Estimate how likely a reservation is to be cancelled, so staff can act early.</p>
+</div>
+""", unsafe_allow_html=True)
 
 # ---------- load saved models once ----------
 if not (HERE / "models" / "info.json").exists():
@@ -66,8 +86,9 @@ def level_of(p):
 
 
 def badge(level):
-    return (f"<span style='background:{RISK_COLORS[level]};color:white;padding:6px 18px;"
-            f"border-radius:999px;font-weight:700;font-size:1.1rem'>{level} RISK</span>")
+    return (f"<span style='background:{RISK_COLORS[level]};color:white;padding:8px 22px;"
+            f"border-radius:999px;font-weight:700;font-size:1.05rem;letter-spacing:0.04em;"
+            f"box-shadow:0 4px 12px {RISK_COLORS[level]}55'>{level} RISK</span>")
 
 
 tab1, tab2, tab3, tab4 = st.tabs(["Single booking", "Batch (CSV)", "Data insights", "Model results"])
@@ -161,7 +182,7 @@ with tab1:
                     st.caption("This booking looks like a typical one.")
                 else:
                     why["effect (points)"] = (why["effect"] * 100).round(1)
-                    st.bar_chart(why.set_index("feature")["effect (points)"], horizontal=True)
+                    st.bar_chart(why.set_index("feature")["effect (points)"], horizontal=True, color=ACCENT)
                     st.caption("Positive = this input raises the risk compared with a typical booking "
                                "(median / most common value). Negative = lowers it.")
             with right:
@@ -227,7 +248,7 @@ def run_batch(upload):
 
     counts = ok["risk"].value_counts().reindex(["HIGH", "MEDIUM", "LOW"]).fillna(0).astype(int)
     st.write("**Risk distribution**")
-    st.bar_chart(counts)
+    st.bar_chart(counts.to_frame().T, color=[RISK_COLORS["HIGH"], RISK_COLORS["MEDIUM"], RISK_COLORS["LOW"]])
     show = st.multiselect("Show risk levels", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM", "LOW"])
     view = ok[ok["risk"].isin(show)]
     st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]),
@@ -259,7 +280,7 @@ with tab3:
         data = read_results(file)
         with cols[i % 2]:
             st.write(f"**{title}**")
-            st.bar_chart(data.set_index("group")["cancel_rate"])
+            st.bar_chart(data.set_index("group")["cancel_rate"], color=ACCENT)
             st.caption("Bookings per group: " + ", ".join(
                 f"{g} ({n:,})" for g, n in zip(data["group"], data["bookings"])))
     st.caption("These are patterns in one hotel group's history, not proof of cause and effect.")
@@ -292,7 +313,7 @@ with tab4:
     left.image(str(HERE / "results" / f"confusion_{slug}.png"), caption=f"Confusion matrix: {choice}")
     with right:
         st.write("Top factors (Random Forest, built-in)")
-        st.bar_chart(read_results("feature_importance.csv").set_index("feature")["importance"])
+        st.bar_chart(read_results("feature_importance.csv").set_index("feature")["importance"], color=ACCENT_2)
     c1, c2 = st.columns(2)
     c1.image(str(HERE / "results" / "roc_curves.png"), caption="ROC curves (AUC in legend)")
     c2.image(str(HERE / "results" / "pr_curves.png"), caption="Precision-recall curves")

@@ -340,10 +340,10 @@ with tab1:
                     scenarios["Book 30 days closer to arrival"] = {"lead_time": max(lead - 30, 0)}
                 rows = []
                 for label, change in scenarios.items():
-                    alt = row.copy()
+                    scenario_row = row.copy()
                     for col, val in change.items():
-                        alt[col] = val
-                    p2 = float(predict_p(alt)[0])
+                        scenario_row[col] = val
+                    p2 = float(predict_p(scenario_row)[0])
                     rows.append({
                         "Scenario": label,
                         "New Risk": f"{p2:.1%}",

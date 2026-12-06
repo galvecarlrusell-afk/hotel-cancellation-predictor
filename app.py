@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import altair as alt
 import joblib
 import pandas as pd
 import streamlit as st
@@ -240,9 +241,9 @@ def load_preset(name):
 with tab1:
     st.caption("Quickly test the predictor with a sample booking or enter your own details below.")
     b1, b2, b3, _ = st.columns([1.2, 1.2, 0.9, 2.7])
-    b1.button("🟢 Low-risk example", on_click=load_preset, args=("low",), use_container_width=True)
-    b2.button("🔴 High-risk example", on_click=load_preset, args=("high",), use_container_width=True)
-    b3.button("↺ Reset", on_click=load_preset, args=("reset",), use_container_width=True)
+    b1.button("🟢 Low-risk example", on_click=load_preset, args=("low",), width="stretch")
+    b2.button("🔴 High-risk example", on_click=load_preset, args=("high",), width="stretch")
+    b3.button("↺ Reset", on_click=load_preset, args=("reset",), width="stretch")
 
     with st.form("booking_form"):
         c1, c2, c3 = st.columns(3, gap="large")
@@ -273,7 +274,7 @@ with tab1:
             prev_c = st.number_input("Past cancellations", 0, 50, key="prev_c")
             prev_nc = st.number_input("Past kept bookings", 0, 100, key="prev_nc")
 
-        submitted = st.form_submit_button("Predict Cancellation Risk", type="primary", use_container_width=True)
+        submitted = st.form_submit_button("Predict Cancellation Risk", type="primary", width="stretch")
 
     if submitted:
         problems = validate_booking(adults, weekend, week, price)
@@ -338,7 +339,7 @@ with tab1:
                         "New Risk": f"{p2:.1%}",
                         "Change": f"{(p2 - p) * 100:+.1f} pts",
                     })
-                st.dataframe(pd.DataFrame(rows), hide_index=True, use_container_width=True)
+                st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
                 st.caption("Shows how the model's estimate responds to single-factor changes.")
 
             with st.expander("Compare predictions across all 4 models"):
@@ -350,7 +351,7 @@ with tab1:
                     }
                     for n, m in models.items()
                 ]
-                st.dataframe(pd.DataFrame(comp_rows), hide_index=True, use_container_width=True)
+                st.dataframe(pd.DataFrame(comp_rows), hide_index=True, width="stretch")
 
 
 # ---------- batch CSV ----------
@@ -398,7 +399,7 @@ def run_batch(upload):
 
     show = st.multiselect("Filter by risk level", ["HIGH", "MEDIUM", "LOW"], default=["HIGH", "MEDIUM", "LOW"])
     view = ok[ok["risk"].isin(show)]
-    st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]), use_container_width=True)
+    st.dataframe(view.style.map(lambda v: ROW_COLORS.get(v, ""), subset=["risk"]), width="stretch")
     st.download_button(
         "⬇️ Download filtered predictions (CSV)",
         view.to_csv(index=False),
@@ -418,7 +419,7 @@ with tab2:
         template.to_csv(index=False),
         "booking_template.csv",
         "text/csv",
-        use_container_width=True,
+        width="stretch",
     )
     with col_info.expander("View required column names"):
         st.code(", ".join(info["columns"]))
@@ -445,7 +446,22 @@ with tab3:
         data = read_results(file)
         with cols[i % 2]:
             st.markdown(f"#### {title}")
-            st.bar_chart(data.set_index("group")["cancel_rate"], color=PRIMARY)
+            plot = data.copy()
+            plot["group"] = plot["group"].astype(str)
+            if title == "Arrival Month":            # 1..12 -> Jan..Dec
+                plot["group"] = [MONTHS[int(g) - 1][:3] for g in plot["group"]]
+            order = list(plot["group"])             # keep the natural order, not A-Z
+            bars = alt.Chart(plot).mark_bar(
+                color=PRIMARY, cornerRadiusTopLeft=4, cornerRadiusTopRight=4).encode(
+                x=alt.X("group:N", sort=order, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("cancel_rate:Q", title="Cancelled", axis=alt.Axis(format="%"),
+                        scale=alt.Scale(domain=[0, 1])),
+                tooltip=[alt.Tooltip("group:N", title=title),
+                         alt.Tooltip("cancel_rate:Q", title="Cancelled", format=".1%"),
+                         alt.Tooltip("bookings:Q", title="Bookings", format=",")])
+            labels = bars.mark_text(dy=-8, fontSize=12).encode(
+                text=alt.Text("cancel_rate:Q", format=".0%"))
+            st.altair_chart((bars + labels).properties(width="container", height=280))
             st.caption("Bookings: " + ", ".join(
                 f"{g} ({n:,})" for g, n in zip(data["group"], data["bookings"])))
     st.caption("Note: These patterns reflect historical hotel data and do not prove cause and effect.")
@@ -478,10 +494,10 @@ with tab4:
         )
 
     st.markdown("#### Test-set comparison")
-    st.dataframe(comp, hide_index=True, use_container_width=True)
+    st.dataframe(comp, hide_index=True, width="stretch")
 
     with st.expander("5-fold cross-validation results (mean ± std)"):
-        st.dataframe(read_results("cv_results.csv"), hide_index=True, use_container_width=True)
+        st.dataframe(read_results("cv_results.csv"), hide_index=True, width="stretch")
 
     if (HERE / "results" / "time_based_results.csv").exists():
         tb = read_results("time_based_results.csv")
@@ -498,13 +514,13 @@ with tab4:
                 "highlighting why models should be retrained periodically."
             )
         with st.expander("Full time-based evaluation table"):
-            st.dataframe(tb, hide_index=True, use_container_width=True)
+            st.dataframe(tb, hide_index=True, width="stretch")
 
     slug = next(m["slug"] for m in info["models"] if m["label"] == choice)
     left, right = st.columns(2, gap="large")
     with left:
         st.markdown(f"#### Confusion Matrix ({choice})")
-        st.image(str(HERE / "results" / f"confusion_{slug}.png"), use_container_width=True)
+        st.image(str(HERE / "results" / f"confusion_{slug}.png"), width="stretch")
     with right:
         st.markdown("#### Top Factors (Random Forest)")
         fi = read_results("feature_importance.csv").copy()
@@ -513,5 +529,5 @@ with tab4:
 
     with st.expander("ROC & Precision-Recall Curves"):
         c1, c2 = st.columns(2)
-        c1.image(str(HERE / "results" / "roc_curves.png"), caption="ROC curves", use_container_width=True)
-        c2.image(str(HERE / "results" / "pr_curves.png"), caption="Precision-recall curves", use_container_width=True)
+        c1.image(str(HERE / "results" / "roc_curves.png"), caption="ROC curves", width="stretch")
+        c2.image(str(HERE / "results" / "pr_curves.png"), caption="Precision-recall curves", width="stretch")

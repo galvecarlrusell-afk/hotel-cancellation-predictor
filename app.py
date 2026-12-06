@@ -44,6 +44,16 @@ FEATURE_LABELS = {
     "no_of_special_requests": "Special Requests",
 }
 
+def pretty_feature(f):
+    """Readable chart label, including one-hot columns such as market_segment_type_Online."""
+    if f in FEATURE_LABELS:
+        return FEATURE_LABELS[f]
+    for key, label in FEATURE_LABELS.items():
+        if f.startswith(key + "_"):
+            return f"{label}: {f[len(key) + 1:].replace('_', ' ')}"
+    return f
+
+
 st.set_page_config(page_title="Hotel Cancellation Predictor", page_icon="🏨", layout="wide")
 
 st.markdown("""
@@ -314,7 +324,7 @@ with tab1:
                 if why.empty:
                     st.info("This booking closely matches a typical reservation.")
                 else:
-                    why["Factor"] = why["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
+                    why["Factor"] = why["feature"].map(lambda f: pretty_feature(f))
                     why["Impact (pts)"] = (why["effect"] * 100).round(1)
                     st.bar_chart(why.set_index("Factor")["Impact (pts)"], horizontal=True, color=PRIMARY)
                     st.caption("Positive values push cancellation risk **up** compared to an average booking; "
@@ -505,7 +515,21 @@ with tab4:
         st.markdown("#### Random split vs. time-based test")
         f1 = full.pivot(index="Model", columns="Evaluation", values="F1")
         f1 = f1.drop(index="Baseline (always Not Canceled)", errors="ignore")
-        st.bar_chart(f1, color=[PRIMARY, SECONDARY])
+        models_order = [m for m in ["Logistic Regression", "KNN", "Random Forest", "Gradient Boosting"]
+                        if m in f1.index]
+        long = f1.reset_index().melt(id_vars="Model", var_name="Evaluation", value_name="F1")
+        long["Evaluation"] = long["Evaluation"].replace(
+            {"Random": "Random split", "Time-based": "Time-based split"})
+        base = alt.Chart(long).encode(
+            x=alt.X("Model:N", sort=models_order, title=None, axis=alt.Axis(labelAngle=0)),
+            xOffset="Evaluation:N",
+            y=alt.Y("F1:Q", title="F1 score", scale=alt.Scale(domain=[0, 1])),
+            color=alt.Color("Evaluation:N", legend=alt.Legend(title=None, orient="bottom"),
+                            scale=alt.Scale(domain=["Random split", "Time-based split"],
+                                            range=[PRIMARY, SECONDARY])))
+        bars = base.mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+        vals = base.mark_text(dy=-8, fontSize=12).encode(text=alt.Text("F1:Q", format=".2f"))
+        st.altair_chart((bars + vals).properties(width="container", height=300))
         rf = full[full["Model"] == "Random Forest"].set_index("Evaluation")["Recall"]
         if {"Random", "Time-based"} <= set(rf.index):
             st.caption(
@@ -524,8 +548,17 @@ with tab4:
     with right:
         st.markdown("#### Top Factors (Random Forest)")
         fi = read_results("feature_importance.csv").copy()
-        fi["Factor"] = fi["feature"].map(lambda f: FEATURE_LABELS.get(f, f))
-        st.bar_chart(fi.set_index("Factor")["importance"], color=PRIMARY)
+        fi["Factor"] = fi["feature"].map(lambda f: pretty_feature(f))
+        fi = fi.sort_values("importance", ascending=False).head(10)
+        fi_order = list(fi["Factor"])
+        fb = alt.Chart(fi).encode(
+            y=alt.Y("Factor:N", sort=fi_order, title=None),
+            x=alt.X("importance:Q", title="Importance", axis=alt.Axis(format="%"),
+                    scale=alt.Scale(domain=[0, float(fi["importance"].max()) * 1.2])))
+        fbars = fb.mark_bar(color=PRIMARY, cornerRadiusTopRight=4, cornerRadiusBottomRight=4)
+        flabels = fb.mark_text(align="left", dx=5, fontSize=12).encode(
+            text=alt.Text("importance:Q", format=".1%"))
+        st.altair_chart((fbars + flabels).properties(width="container", height=320))
 
     with st.expander("ROC & Precision-Recall Curves"):
         c1, c2 = st.columns(2)
